@@ -294,12 +294,13 @@ runs:
             echo "Not Latest"
           fi
 
-      # Step 8: Add 'pre-release' tag for development versions that are newer than latest
-      # Only applies to non-release builds that represent newer functionality
+      # Step 8: Add 'pre-release' tag for pre-release versions that are newer than latest
+      # Only applies to the pre-release strategy (vX.Y.alphaN, vX.Y.betaN, vX.Y.rcN). Patch branch
+      # and patch-rc builds must never move 'pre-release', even when their minor is unreleased
       - name: add_prerelease_tag
         id: add_prerelease_tag
         shell: bash
-        if: ${{ steps.coalesce-strategies.outputs.is_release == 'false' }}
+        if: ${{ steps.identify-tagging-strategy.outputs.strategy == 'pre-release' }}
         run: |
           # Get version components from current build
           MAJOR_VERSION="${{ steps.extract-version.outputs.major_version }}"
