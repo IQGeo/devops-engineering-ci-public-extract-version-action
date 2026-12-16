@@ -27,6 +27,11 @@ inputs:
     description: 'Engineering prefix to place multi arch images in Harbor'
     type: string
     default: devops_sandbox_engineering
+  pr_version:
+    description: 'Product major.minor version (e.g. "7.6") used to tag pull request builds from non-patch branches as "<pr_version>.pr-<PR number>". Leave empty to keep the default behaviour'
+    required: false
+    type: string
+    default: ''
 
 outputs:
   build_id:
@@ -71,6 +76,7 @@ runs:
           # - pre-release: v1.2alpha1, v1.2beta1, v1.2rc1 (development release)
           # - patch-rc: v1.2.3.rc1 (patch release candidate)
           # - patch: patch/v99/TICKET-123 branch (patch development)
+          # - pr: pull request from any other branch when pr_version is provided
           if [[ ${{ inputs.ref_name }} =~ ^v[0-9]+\.[0-9]+.[0-9]+\.final$ ]]; then
             echo "Tagging strategy: Final Release"
             echo "strategy=final" >> $GITHUB_OUTPUT
@@ -83,10 +89,20 @@ runs:
           elif [[ -n "${{ github.head_ref }}" && "${{ github.head_ref }}" =~ ^patch/v[0-9]+/.+$ ]]; then
             echo "Tagging strategy: Patch"
             echo "strategy=patch" >> $GITHUB_OUTPUT
+          elif [[ "$EVENT_NAME" == "pull_request" && -n "$PR_VERSION" ]]; then
+            if [[ ! "$PR_VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Invalid pr_version '$PR_VERSION': expected major.minor (e.g. 7.6)"
+              exit 1
+            fi
+            echo "Tagging strategy: Pull Request"
+            echo "strategy=pr" >> $GITHUB_OUTPUT
           else
             echo "Tagging strategy: Unknown"
             echo "strategy=unknown" >> $GITHUB_OUTPUT
           fi
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_VERSION: ${{ inputs.pr_version }}
 
       # Step 2a: Handle final release tags (e.g., v1.2.3.final)
       # Extracts clean semantic version and marks as production release
@@ -139,6 +155,24 @@ runs:
             echo "tag=$VERSION.$TICKET" >> $GITHUB_OUTPUT
             echo "is_release=false" >> $GITHUB_OUTPUT
 
+      # Step 2e: Handle pull request builds from non-patch branches (e.g., feature/foo, PR #1234)
+      # Combines the caller-supplied version with the PR number and marks as development release
+      - name: tagging-pr
+        id: tagging-pr
+        shell: bash
+        if: ${{ steps.identify-tagging-strategy.outputs.strategy == 'pr' }}
+        run: |
+            # Combine into compound tag: 7.6 + PR 1234 -> 7.6.pr-1234
+            if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+              echo "::error::Unable to determine pull request number (got '$PR_NUMBER')"
+              exit 1
+            fi
+            echo "tag=$PR_VERSION.pr-$PR_NUMBER" >> $GITHUB_OUTPUT
+            echo "is_release=false" >> $GITHUB_OUTPUT
+        env:
+          PR_VERSION: ${{ inputs.pr_version }}
+          PR_NUMBER: ${{ github.event.number }}
+
       # Step 3: Coalesce results from strategy-specific steps into single output
       # Only one of the above steps will have run, so combine their outputs
       - name: coalesce-strategies
@@ -162,11 +196,17 @@ runs:
           elif [[ "${{ steps.tagging-patch.outputs.tag }}" != "" ]]; then
             echo "tag=${{ steps.tagging-patch.outputs.tag }}" >> $GITHUB_OUTPUT
             echo "is_release=${{ steps.tagging-patch.outputs.is_release }}" >> $GITHUB_OUTPUT
+          elif [[ -n "$PR_TAG" ]]; then
+            echo "tag=$PR_TAG" >> $GITHUB_OUTPUT
+            echo "is_release=$PR_IS_RELEASE" >> $GITHUB_OUTPUT
           else
             # Fallback: use the raw git ref name
             echo "tag=${{ inputs.ref_name }}" >> $GITHUB_OUTPUT
             echo "is_release=false" >> $GITHUB_OUTPUT
           fi
+        env:
+          PR_TAG: ${{ steps.tagging-pr.outputs.tag }}
+          PR_IS_RELEASE: ${{ steps.tagging-pr.outputs.is_release }}
       
       # Step 4: Extract semantic version components for tag generation
       # Parses the tag to extract major, minor, patch version numbers
