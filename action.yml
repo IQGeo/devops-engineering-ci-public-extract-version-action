@@ -28,7 +28,7 @@ inputs:
     type: string
     default: devops_sandbox_engineering
   pr_version:
-    description: 'Product major.minor version (e.g. "7.6") used to tag pull request builds from non-patch branches as "<pr_version>.pr-<PR number>". Leave empty to keep the default behaviour'
+    description: 'Optional product major.minor version (e.g. "7.6") prefixed to pr strategy tags, i.e. pull request builds from non-patch branches: "<pr_version>.<ticket>" or "<pr_version>.pr-<PR number>". When empty the tag is just the branch ticket or pr-<PR number>'
     required: false
     type: string
     default: ''
