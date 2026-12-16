@@ -76,7 +76,7 @@ runs:
           # - pre-release: v1.2alpha1, v1.2beta1, v1.2rc1 (development release)
           # - patch-rc: v1.2.3.rc1 (patch release candidate)
           # - patch: patch/v99/TICKET-123 branch (patch development)
-          # - pr: pull request from any other branch when pr_version is provided
+          # - pr: pull request from any other branch
           if [[ ${{ inputs.ref_name }} =~ ^v[0-9]+\.[0-9]+.[0-9]+\.final$ ]]; then
             echo "Tagging strategy: Final Release"
             echo "strategy=final" >> $GITHUB_OUTPUT
@@ -89,8 +89,8 @@ runs:
           elif [[ -n "${{ github.head_ref }}" && "${{ github.head_ref }}" =~ ^patch/v[0-9]+/.+$ ]]; then
             echo "Tagging strategy: Patch"
             echo "strategy=patch" >> $GITHUB_OUTPUT
-          elif [[ "$EVENT_NAME" == "pull_request" && -n "$PR_VERSION" ]]; then
-            if [[ ! "$PR_VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ -n "$PR_VERSION" && ! "$PR_VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
               echo "::error::Invalid pr_version '$PR_VERSION': expected major.minor (e.g. 7.6)"
               exit 1
             fi
@@ -155,23 +155,30 @@ runs:
             echo "tag=$VERSION.$TICKET" >> $GITHUB_OUTPUT
             echo "is_release=false" >> $GITHUB_OUTPUT
 
-      # Step 2e: Handle pull request builds from non-patch branches (e.g., feature/foo, PR #1234)
-      # Combines the caller-supplied version with the PR number and marks as development release
+      # Step 2e: Handle pull request builds from non-patch branches (e.g., feat/PLAT-123, PR #1234)
+      # Uses the branch ticket (or PR number) with the optional pr_version; development release
       - name: tagging-pr
         id: tagging-pr
         shell: bash
         if: ${{ steps.identify-tagging-strategy.outputs.strategy == 'pr' }}
         run: |
-            # Combine into compound tag: 7.6 + PR 1234 -> 7.6.pr-1234
-            if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+            # Ticket from feat/PLAT-123[-desc] -> PLAT-123, otherwise pr-<PR number>
+            TICKET_PATTERN='^[^/]+/([A-Z][A-Z0-9]+-[0-9]+)'
+            if [[ "$HEAD_REF" =~ $TICKET_PATTERN ]]; then
+              TICKET="${BASH_REMATCH[1]}"
+            elif [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+              TICKET="pr-$PR_NUMBER"
+            else
               echo "::error::Unable to determine pull request number (got '$PR_NUMBER')"
               exit 1
             fi
-            echo "tag=$PR_VERSION.pr-$PR_NUMBER" >> $GITHUB_OUTPUT
+            # Prefix with version when provided: 7.6 + PLAT-123 -> 7.6.PLAT-123
+            echo "tag=${PR_VERSION:+$PR_VERSION.}$TICKET" >> $GITHUB_OUTPUT
             echo "is_release=false" >> $GITHUB_OUTPUT
         env:
           PR_VERSION: ${{ inputs.pr_version }}
           PR_NUMBER: ${{ github.event.number }}
+          HEAD_REF: ${{ github.head_ref }}
 
       # Step 3: Coalesce results from strategy-specific steps into single output
       # Only one of the above steps will have run, so combine their outputs
@@ -422,7 +429,11 @@ runs:
         id: shortened_version
         shell: bash
         run: |
-          SHORTENED_VERISON="v${{ steps.extract-version.outputs.major_version }}${{ steps.extract-version.outputs.minor_version }}"
+          # Leave empty when the tag carries no version (e.g. PLAT-123) rather than emitting a bare "v"
+          SHORTENED_VERISON=""
+          if [[ -n "${{ steps.extract-version.outputs.major_version }}" ]]; then
+            SHORTENED_VERISON="v${{ steps.extract-version.outputs.major_version }}${{ steps.extract-version.outputs.minor_version }}"
+          fi
           echo "Shortened Version=$SHORTENED_VERISON"
           echo "shortened_version=$SHORTENED_VERISON" >> $GITHUB_OUTPUT
           

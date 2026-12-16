@@ -10,7 +10,7 @@ Reusable composite action to extract version from tag used to run build. Will al
 | `acr` | no | | Azure container registry name |
 | `module` / `image_reference` | no | | Image used to look up the latest released tag |
 | `engineering_prefix` | no | `devops_sandbox_engineering` | Registry project prefix |
-| `pr_version` | no | empty | Product `major.minor` version (e.g. `7.6`). Enables the `pr` strategy for pull requests from non-patch branches. Must match `^[0-9]+\.[0-9]+$` when used |
+| `pr_version` | no | empty | Product `major.minor` version (e.g. `7.6`) prefixed to `pr` strategy tags. Must match `^[0-9]+\.[0-9]+$` when set |
 
 ## Tagging rules
 
@@ -20,13 +20,15 @@ Reusable composite action to extract version from tag used to run build. Will al
 | `pre-release` | git tag `vX.Y.alphaN`, `vX.Y.betaN`, `vX.Y.rcN` | `X.Y.alphaN` etc. | `pre-release` if `X.Y` is newer than the latest release in the registry |
 | `patch-rc` | git tag `vX.Y.Z.rcN` | `X.Y.Z.rcN` | none |
 | `patch` | PR from branch `patch/vXY/TICKET` | `X.Y.TICKET` | none |
-| `pr` | `pull_request` event from any other branch, with `pr_version` set | `<pr_version>.pr-<PR number>` (e.g. `7.6.pr-1234`) | none |
-| `unknown` | anything else (including PRs from non-patch branches without `pr_version`) | raw ref name | none |
+| `pr` | `pull_request` event from any other branch | `<pr_version>.<ticket>` (e.g. `7.6.PLAT-123`), or `<ticket>` without `pr_version` | none |
+| `unknown` | anything else | raw ref name | none |
 
 Every build also gets a unique `<primary tag>-<YYYYMMDD>.<run number>` build ID tag.
 
-For the `pr` strategy `major_version`, `minor_version` and `shortened_version` are derived from
-`pr_version` (e.g. `7`, `6`, `v76`), `is_release` is `false` and `namespace` is empty. Patch
+For the `pr` strategy the ticket is taken from the branch name (`feat/PLAT-123` or
+`story/PLAT-123-desc` give `PLAT-123`), falling back to `pr-<PR number>` (e.g. `7.6.pr-1234`).
+`major_version`, `minor_version` and `shortened_version` are derived from `pr_version` (e.g. `7`,
+`6`, `v76`) and are empty without it. `is_release` is `false` and `namespace` is empty. Patch
 branches always use the `patch` strategy, even when `pr_version` is passed.
 
 ## Example
@@ -45,6 +47,6 @@ branches always use the `patch` strategy, even when `pr_version` is passed.
     module: platform
     registry_username: ${{ secrets.REGISTRY_USERNAME }}
     registry_password: ${{ secrets.REGISTRY_PASSWORD }}
-    # Only consulted for pull_request events from non-patch branches
+    # Optional: prefixes pr strategy tags (pull requests from non-patch branches)
     pr_version: ${{ steps.product.outputs.version }}
 ```
