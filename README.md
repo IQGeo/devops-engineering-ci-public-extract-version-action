@@ -20,7 +20,7 @@ Reusable composite action to extract version from tag used to run build. Will al
 | `pre-release` | git tag `vX.Y.alphaN`, `vX.Y.betaN`, `vX.Y.rcN` | `X.Y.alphaN` etc. | `pre-release` if `X.Y` is newer than the latest release in the registry |
 | `patch-rc` | git tag `vX.Y.Z.rcN` | `X.Y.Z.rcN` | none |
 | `patch` | PR from branch `patch/vXY/TICKET` | `X.Y.TICKET` | none |
-| `pr` | `pull_request` event from any other branch | `<pr_version>.<ticket>` (e.g. `7.6.PLAT-123`), or `<ticket>` without `pr_version` | none |
+| `pr` | `pull_request` event from any branch not starting with `patch/` | `<pr_version>.<ticket>` (e.g. `7.6.PLAT-123`), or `<ticket>` without `pr_version` | none |
 | `unknown` | anything else | raw ref name | none |
 
 Every build also gets a unique `<primary tag>-<YYYYMMDD>.<run number>` build ID tag.
