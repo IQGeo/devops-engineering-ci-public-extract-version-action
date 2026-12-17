@@ -429,11 +429,7 @@ runs:
         id: shortened_version
         shell: bash
         run: |
-          # Leave empty when the tag carries no version (e.g. PLAT-123) rather than emitting a bare "v"
-          SHORTENED_VERISON=""
-          if [[ -n "${{ steps.extract-version.outputs.major_version }}" ]]; then
-            SHORTENED_VERISON="v${{ steps.extract-version.outputs.major_version }}${{ steps.extract-version.outputs.minor_version }}"
-          fi
+          SHORTENED_VERISON="v${{ steps.extract-version.outputs.major_version }}${{ steps.extract-version.outputs.minor_version }}"
           echo "Shortened Version=$SHORTENED_VERISON"
           echo "shortened_version=$SHORTENED_VERISON" >> $GITHUB_OUTPUT
           

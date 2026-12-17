@@ -28,7 +28,8 @@ Every build also gets a unique `<primary tag>-<YYYYMMDD>.<run number>` build ID 
 For the `pr` strategy the ticket is taken from the branch name (`feat/PLAT-123` or
 `story/PLAT-123-desc` give `PLAT-123`), falling back to `pr-<PR number>` (e.g. `7.6.pr-1234`).
 `major_version`, `minor_version` and `shortened_version` are derived from `pr_version` (e.g. `7`,
-`6`, `v76`) and are empty without it. `is_release` is `false` and `namespace` is empty. Patch
+`6`, `v76`). Without it, major/minor are empty and `shortened_version` is `v` (no language pack
+matches). `is_release` is `false` and `namespace` is empty. Patch
 branches always use the `patch` strategy, even when `pr_version` is passed.
 
 ## Example
